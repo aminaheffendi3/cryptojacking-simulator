@@ -838,17 +838,17 @@
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">🔥 Ilustrasi ΔT CPU-Heatsink</div>
+        <div class="kpi-label">🔥 Laju Suhu CPU-Heatsink</div>
         <div class="kpi-value" id="kpi-rate">—</div>
-        <div class="kpi-sub">Laju kenaikan suhu dari ΔP (tanpa pendinginan)</div>
-        <div class="kpi-delta delta-normal" id="kpi-rate-delta">+5 menit: —</div>
+        <div class="kpi-sub">°C/menit dari daya total (tanpa pendinginan)</div>
+        <div class="kpi-delta delta-normal" id="kpi-rate-delta">Normal: — °C/mnt</div>
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">⏱ Laju Suhu CPU</div>
+        <div class="kpi-label">⏱ Kenaikan Suhu CPU (5 menit)</div>
         <div class="kpi-value" id="kpi-rise">—</div>
-        <div class="kpi-sub">Kenaikan suhu setelah 5 menit</div>
-        <div class="kpi-delta delta-normal" id="kpi-rise-delta">ΔP × 60 / C_hs</div>
+        <div class="kpi-sub">Estimasi kenaikan tanpa pendinginan</div>
+        <div class="kpi-delta delta-normal" id="kpi-rise-delta">— °C/menit × 5</div>
       </div>
 
     </div>
@@ -1169,19 +1169,20 @@ function compute() {
   kpiDtaDelta.textContent = 'Selisih vs normal: +' + idNum(dT_air_selisih, 2) + ' °C';
   kpiDtaDelta.className = 'kpi-delta ' + deltaClass(dT_air, dT_air_norm);
 
-  // ΔT CPU-Heatsink: hitung dari ΔP (tambahan daya vs normal), bukan total
-  const dP = P - P_norm;                          // tambahan daya (W)
-  const rate_per_min = dP > 0 ? (dP * 60) / C_hs : 0;  // °C/menit dari ΔP
-  const rise_5min = rate_per_min * 5;             // kenaikan setelah 5 menit
+  // ΔT CPU-Heatsink: dari daya total P (CPU selalu panas, normal maupun cryptojacking)
+  const dP = P - P_norm;                               // selisih vs baseline
+  const rate_per_min = (P * 60) / C_hs;               // °C/menit dari daya total
+  const rise_5min = rate_per_min * 5;                  // kenaikan setelah 5 menit
+  const rate_norm  = (P_norm * 60) / C_hs;             // laju baseline normal
   document.getElementById('kpi-rate').textContent = idNum(rate_per_min, 2) + ' °C/menit';
   const kpiRateDelta = document.getElementById('kpi-rate-delta');
-  kpiRateDelta.textContent = 'ΔP = ' + fmtW(dP > 0 ? dP : 0);
-  kpiRateDelta.className = 'kpi-delta ' + (dP > 0 ? 'delta-up' : 'delta-normal');
+  kpiRateDelta.textContent = 'Normal: ' + idNum(rate_norm, 2) + ' °C/mnt';
+  kpiRateDelta.className = 'kpi-delta ' + deltaClass(rate_per_min, rate_norm);
 
   document.getElementById('kpi-rise').textContent = '+' + idNum(rise_5min, 2) + ' °C';
   const kpiRiseDelta = document.getElementById('kpi-rise-delta');
   kpiRiseDelta.textContent = idNum(rate_per_min, 2) + ' °C/menit × 5';
-  kpiRiseDelta.className = 'kpi-delta ' + (dP > 0 ? 'delta-up' : 'delta-normal');
+  kpiRiseDelta.className = 'kpi-delta ' + deltaClass(rise_5min, rate_norm * 5);
 
   // ── Charts ──
   charts.power.data.datasets[0].data  = [P_norm, P];
