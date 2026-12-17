@@ -1,0 +1,1182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulasi Fisika — Cryptojacking | TI103 Universitas Siber Asia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0c14;
+      --card: #17151f;
+      --card2: #1c1a28;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.12);
+      --accent: #8b5cf6;
+      --accent-dim: rgba(139,92,246,0.18);
+      --accent2: #6d28d9;
+      --green: #22c55e;
+      --green-dim: rgba(34,197,94,0.14);
+      --yellow: #f59e0b;
+      --yellow-dim: rgba(245,158,11,0.14);
+      --red: #ef4444;
+      --red-dim: rgba(239,68,68,0.14);
+      --text: #e8e3f7;
+      --muted: #7c6fa0;
+      --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', 'Courier New', monospace;
+      --mac-bar: rgba(28,26,40,0.92);
+      --mac-radius: 14px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      /* subtle radial glow at top like macOS wallpaper */
+      background-image: radial-gradient(ellipse 80% 40% at 50% -10%, rgba(109,40,217,0.18) 0%, transparent 70%);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ───── macOS WINDOW SHELL ───── */
+    .mac-shell {
+      max-width: 1600px;
+      margin: 24px auto 0;
+      padding: 0 20px;
+    }
+    .mac-window {
+      background: var(--card);
+      border: 1px solid var(--border2);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 1px rgba(0,0,0,0.5),
+        0 32px 80px rgba(0,0,0,0.6),
+        0 8px 24px rgba(0,0,0,0.4);
+    }
+
+    /* ── macOS Titlebar ── */
+    .mac-titlebar {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      padding: 0 16px;
+      height: 44px;
+      background: rgba(22,20,32,0.98);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      flex-shrink: 0;
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+    }
+
+    /* Traffic light dots */
+    .mac-dots {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .mac-dot {
+      width: 13px; height: 13px;
+      border-radius: 50%;
+      position: relative;
+      cursor: default;
+      transition: filter 0.2s;
+    }
+    .mac-dot:hover { filter: brightness(1.2); }
+    .mac-dot.close  { background: #ff5f57; border: 1px solid rgba(0,0,0,0.25); }
+    .mac-dot.min    { background: #febc2e; border: 1px solid rgba(0,0,0,0.2); }
+    .mac-dot.expand { background: #28c840; border: 1px solid rgba(0,0,0,0.2); }
+
+    /* Titlebar center — siren lamp + title */
+    .mac-title-center {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .siren-lamp {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .lamp {
+      width: 11px; height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: background 0.4s, box-shadow 0.4s;
+    }
+    /* default: green active, yellow/red dim */
+    .lamp.green  { background: #22c55e; box-shadow: 0 0 8px 2px rgba(34,197,94,0.7); }
+    .lamp.yellow { background: rgba(245,158,11,0.2); box-shadow: none; }
+    .lamp.red    { background: rgba(239,68,68,0.2);  box-shadow: none; }
+
+    /* waspada state */
+    .siren-lamp.waspada .lamp.green  { background: rgba(34,197,94,0.2);  box-shadow: none; }
+    .siren-lamp.waspada .lamp.yellow { background: #f59e0b; box-shadow: 0 0 8px 2px rgba(245,158,11,0.7); }
+    .siren-lamp.waspada .lamp.red    { background: rgba(239,68,68,0.2);  box-shadow: none; }
+
+    /* bahaya state */
+    .siren-lamp.bahaya .lamp.green  { background: rgba(34,197,94,0.2); box-shadow: none; }
+    .siren-lamp.bahaya .lamp.yellow { background: rgba(245,158,11,0.2); box-shadow: none; }
+    .siren-lamp.bahaya .lamp.red    { background: #ef4444; box-shadow: 0 0 8px 2px rgba(239,68,68,0.8); }
+
+    /* pulse on active lamp */
+    @keyframes pulse-green  { 0%,100%{box-shadow:0 0 8px 2px rgba(34,197,94,0.7)}  50%{box-shadow:0 0 14px 5px rgba(34,197,94,0.5)} }
+    @keyframes pulse-yellow { 0%,100%{box-shadow:0 0 8px 2px rgba(245,158,11,0.7)} 50%{box-shadow:0 0 14px 5px rgba(245,158,11,0.5)} }
+    @keyframes pulse-red    { 0%,100%{box-shadow:0 0 8px 2px rgba(239,68,68,0.8)}  50%{box-shadow:0 0 16px 6px rgba(239,68,68,0.5)} }
+
+    .siren-lamp:not(.waspada):not(.bahaya) .lamp.green { animation: pulse-green 2s ease-in-out infinite; }
+    .siren-lamp.waspada .lamp.yellow { animation: pulse-yellow 1.4s ease-in-out infinite; }
+    .siren-lamp.bahaya  .lamp.red    { animation: pulse-red    1s ease-in-out infinite; }
+
+    .mac-title-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.75);
+      white-space: nowrap;
+      letter-spacing: -0.1px;
+    }
+
+    /* right side of titlebar */
+    .mac-title-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .edu-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.25);
+      color: rgba(252,165,165,0.9);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 20px;
+    }
+    .ti-badge {
+      background: var(--accent-dim);
+      border: 1px solid rgba(139,92,246,0.4);
+      color: var(--accent);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 20px;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── macOS sub-header ── */
+    .mac-subheader {
+      padding: 14px 20px 12px;
+      background: rgba(18,16,28,0.6);
+      border-bottom: 1px solid var(--border);
+    }
+    .mac-subheader h1 {
+      font-size: clamp(13px, 1.8vw, 17px);
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.3;
+    }
+    .mac-subheader p {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── macOS content area ── */
+    .mac-content {
+      padding: 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+    }
+
+    /* ───── LEFT PANEL ───── */
+    .left-panel {
+      flex: 0 0 320px;
+      position: sticky;
+      top: 18px;
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent-dim) transparent;
+    }
+    .left-panel::-webkit-scrollbar { width: 4px; }
+    .left-panel::-webkit-scrollbar-thumb { background: var(--accent-dim); border-radius: 4px; }
+
+    /* ───── RIGHT PANEL ───── */
+    .right-panel {
+      flex: 1 1 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* ───── CARDS ───── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px 20px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    /* ───── TOGGLE SWITCH ───── */
+    .toggle-row {
+      display: flex;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .toggle-btn {
+      flex: 1;
+      padding: 9px 8px;
+      border: none;
+      border-radius: 9px;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s;
+      background: transparent;
+      color: var(--muted);
+    }
+    .toggle-btn.active-normal { background: var(--green); color: #000; }
+    .toggle-btn.active-infected { background: var(--red); color: #fff; }
+
+    /* ───── PRESET PILLS ───── */
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      flex: 1;
+      min-width: 70px;
+      padding: 7px 6px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-family: var(--font);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .pill:hover { border-color: var(--accent); color: var(--accent); }
+    .pill.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+    /* ───── SLIDERS ───── */
+    .slider-group { display: flex; flex-direction: column; gap: 12px; }
+    .slider-item { display: flex; flex-direction: column; gap: 5px; }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    .slider-label span:first-child {
+      font-size: 12px;
+      font-weight: 600;
+      color: #c4b8e8;
+    }
+    .slider-val {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 5px;
+      background: rgba(255,255,255,0.1);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(139,92,246,0.6);
+      cursor: pointer;
+      transition: transform 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      cursor: pointer;
+    }
+
+    .reset-btn {
+      width: 100%;
+      padding: 11px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      color: var(--accent);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.3px;
+    }
+    .reset-btn:hover { background: var(--accent); color: #fff; }
+
+    /* ───── STATUS BANNER ───── */
+    .status-banner {
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      border: 1px solid;
+      transition: all 0.4s ease;
+    }
+    .status-banner.normal  { background: var(--green-dim);  border-color: rgba(34,197,94,0.35); }
+    .status-banner.waspada { background: var(--yellow-dim); border-color: rgba(245,158,11,0.35); }
+    .status-banner.bahaya  { background: var(--red-dim);    border-color: rgba(239,68,68,0.35); }
+
+    .status-icon {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      transition: background 0.4s;
+    }
+    .normal  .status-icon { background: rgba(34,197,94,0.18); }
+    .waspada .status-icon { background: rgba(245,158,11,0.18); }
+    .bahaya  .status-icon { background: rgba(239,68,68,0.18); }
+
+    .status-text h2 {
+      font-size: clamp(14px, 2vw, 17px);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    .normal  .status-text h2 { color: var(--green); }
+    .waspada .status-text h2 { color: var(--yellow); }
+    .bahaya  .status-text h2 { color: var(--red); }
+    .status-text p { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+
+    /* ───── KPI GRID ───── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 12px;
+    }
+    .kpi-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 16px;
+      transition: border-color 0.3s;
+    }
+    .kpi-card:hover { border-color: var(--accent); }
+    .kpi-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: clamp(18px, 2.8vw, 24px);
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .kpi-delta {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 700;
+      font-family: var(--mono);
+      padding: 2px 7px;
+      border-radius: 20px;
+      margin-top: 5px;
+    }
+    .delta-up { background: var(--red-dim); color: var(--red); }
+    .delta-normal { background: var(--green-dim); color: var(--green); }
+
+    /* ───── CHARTS ───── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .chart-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .chart-wrap { position: relative; height: 150px; }
+
+    /* ───── THERMAL CARD ───── */
+    .thermal-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      flex-wrap: wrap;
+      margin: 14px 0 10px;
+    }
+    .thermal-node {
+      background: var(--card2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      text-align: center;
+      min-width: 90px;
+    }
+    .thermal-node .tn-icon { font-size: 18px; }
+    .thermal-node .tn-label { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 3px; }
+    .thermal-node .tn-sub { font-size: 9.5px; color: rgba(255,255,255,0.3); }
+    .thermal-arrow {
+      color: var(--accent);
+      font-size: 18px;
+      padding: 0 4px;
+      font-weight: 700;
+    }
+    .tips-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 12px;
+    }
+    .tips-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      color: #b3a8d6;
+    }
+    .tips-list li::before {
+      content: '→';
+      color: var(--accent);
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* ───── RUMUS SECTION ───── */
+    .formula-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .formula-box {
+      background: rgba(139,92,246,0.06);
+      border: 1px solid rgba(139,92,246,0.2);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .formula-name { font-size: 10px; font-weight: 700; color: var(--accent); letter-spacing: 0.8px; text-transform: uppercase; }
+    .formula-eq {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: #e0d9ff;
+      margin-top: 3px;
+    }
+    .formula-desc { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+    /* ───── FOOTER ───── */
+    .mac-footer {
+      text-align: center;
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 10.5px;
+      background: rgba(14,13,22,0.5);
+    }
+
+    /* ───── MOBILE ───── */
+    @media (max-width: 860px) {
+      .mac-shell { margin: 0; padding: 0; }
+      .mac-window { border-radius: 0; }
+      .mac-content { flex-direction: column; padding: 12px; gap: 12px; }
+      .left-panel { flex: none; width: 100%; position: static; max-height: none; overflow-y: visible; }
+      .charts-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .thermal-flow { gap: 4px; }
+      .mac-title-right { display: none; }
+      .mac-subheader h1 { font-size: 13px; }
+    }
+    @media (max-width: 460px) {
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .kpi-value { font-size: 16px; }
+      .charts-grid { grid-template-columns: 1fr; }
+      .formula-grid { grid-template-columns: 1fr; }
+      .mac-title-text { font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ───── macOS WINDOW SHELL ───── -->
+<div class="mac-shell">
+<div class="mac-window">
+
+  <!-- macOS Titlebar -->
+  <div class="mac-titlebar">
+    <div class="mac-dots">
+      <div class="mac-dot close"></div>
+      <div class="mac-dot min"></div>
+      <div class="mac-dot expand"></div>
+    </div>
+
+    <div class="mac-title-center">
+      <div class="siren-lamp" id="siren-lamp">
+        <div class="lamp green"></div>
+        <div class="lamp yellow"></div>
+        <div class="lamp red"></div>
+      </div>
+      <span class="mac-title-text" id="mac-title-text">Simulasi Fisika — Status: NORMAL</span>
+    </div>
+
+    <div class="mac-title-right">
+      <span class="ti-badge">TI103 · Siber Asia</span>
+      <span class="edu-badge">⚠️ Simulasi Edukasi</span>
+    </div>
+  </div>
+
+  <!-- Sub-header -->
+  <div class="mac-subheader">
+    <h1>Analisis Usaha, Energi &amp; Daya Listrik pada Serangan Cryptojacking</h1>
+    <p>Fisika Dasar TI103 · Universitas Siber Asia · Studi Kasus Cyber Security · Tidak ada malware atau script mining nyata dalam simulasi ini</p>
+  </div>
+
+  <!-- Content -->
+  <div class="mac-content">
+
+  <!-- ════ LEFT PANEL ════ -->
+  <aside class="left-panel">
+
+    <!-- Toggle Normal / Infected -->
+    <div class="card">
+      <div class="card-title">⚡ Mode Simulasi</div>
+      <div class="toggle-row">
+        <button class="toggle-btn active-normal" id="btn-normal" onclick="setMode('normal')">✅ Normal</button>
+        <button class="toggle-btn" id="btn-infected" onclick="setMode('infected')">☠️ Cryptojacking</button>
+      </div>
+    </div>
+
+    <!-- Preset Units -->
+    <div class="card">
+      <div class="card-title">🖥 Preset Skala</div>
+      <div class="pill-row">
+        <button class="pill active" id="pill-1" onclick="setPreset(1)">1 Unit</button>
+        <button class="pill" id="pill-50" onclick="setPreset(50)">50 Unit<br><span style="font-size:9px;color:var(--muted)">Lab</span></button>
+        <button class="pill" id="pill-1000" onclick="setPreset(1000)">1.000 Unit<br><span style="font-size:9px;color:var(--muted)">Besar</span></button>
+      </div>
+    </div>
+
+    <!-- Sliders -->
+    <div class="card">
+      <div class="card-title">🎚 Parameter Simulasi</div>
+      <div class="slider-group">
+
+        <div class="slider-item">
+          <div class="slider-label">
+            <span>Tegangan (V)</span>
+            <span class="slider-val" id="val-v">220 V</span>
+          </div>
+          <input type="range" id="sl-v" min="110" max="240" step="1" value="220" oninput="onSlider()">
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-label">
+            <span>Arus Listrik (I)</span>
+            <span class="slider-val" id="val-i">0.50 A</span>
+          </div>
+          <input type="range" id="sl-i" min="0.2" max="3.0" step="0.05" value="0.5" oninput="onSlider()">
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-label">
+            <span>Durasi per Hari (t)</span>
+            <span class="slider-val" id="val-t">8 jam</span>
+          </div>
+          <input type="range" id="sl-t" min="1" max="24" step="1" value="8" oninput="onSlider()">
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-label">
+            <span>Jumlah Unit</span>
+            <span class="slider-val" id="val-n">1 unit</span>
+          </div>
+          <input type="range" id="sl-n" min="1" max="1000" step="1" value="1" oninput="onSlider()">
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-label">
+            <span>Tarif Listrik</span>
+            <span class="slider-val" id="val-tarif">Rp 1.352/kWh</span>
+          </div>
+          <input type="range" id="sl-tarif" min="800" max="3000" step="10" value="1352" oninput="onSlider()">
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-label">
+            <span>Kapasitas Kalor CPU-HS</span>
+            <span class="slider-val" id="val-c">450 J/°C</span>
+          </div>
+          <input type="range" id="sl-c" min="100" max="1200" step="10" value="450" oninput="onSlider()">
+        </div>
+
+        <div class="slider-item">
+          <div class="slider-label">
+            <span>Massa Air Pembanding</span>
+            <span class="slider-val" id="val-m">20 kg</span>
+          </div>
+          <input type="range" id="sl-m" min="1" max="200" step="1" value="20" oninput="onSlider()">
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Reset -->
+    <button class="reset-btn" onclick="resetAll()">↺ Reset ke Data Makalah</button>
+
+    <!-- Formula Reference -->
+    <div class="card">
+      <div class="card-title">📐 Rumus Fisika</div>
+      <div class="formula-grid">
+        <div class="formula-box">
+          <div class="formula-name">Daya Listrik</div>
+          <div class="formula-eq">P = V × I</div>
+          <div class="formula-desc">Watt (W)</div>
+        </div>
+        <div class="formula-box">
+          <div class="formula-name">Energi Listrik</div>
+          <div class="formula-eq">E = P × t</div>
+          <div class="formula-desc">Joule / kWh</div>
+        </div>
+        <div class="formula-box">
+          <div class="formula-name">Kalor Joule</div>
+          <div class="formula-eq">Q = I²·R·t</div>
+          <div class="formula-desc">≈ P·t (R = V/I)</div>
+        </div>
+        <div class="formula-box">
+          <div class="formula-name">Kenaikan Suhu</div>
+          <div class="formula-eq">ΔT = Q / (m·c)</div>
+          <div class="formula-desc">c_air = 4200 J/kg·°C</div>
+        </div>
+        <div class="formula-box">
+          <div class="formula-name">ΔT CPU-Heatsink</div>
+          <div class="formula-eq">ΔT = Q / C_hs</div>
+          <div class="formula-desc">C_hs = 450 J/°C</div>
+        </div>
+        <div class="formula-box">
+          <div class="formula-name">Biaya Listrik</div>
+          <div class="formula-eq">B = E(kWh)×Tarif</div>
+          <div class="formula-desc">Rupiah/hari</div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ════ RIGHT PANEL ════ -->
+  <main class="right-panel">
+
+    <!-- Status Banner -->
+    <div class="status-banner normal" id="status-banner">
+      <div class="status-icon" id="status-icon">✅</div>
+      <div class="status-text">
+        <h2 id="status-title">NORMAL</h2>
+        <p id="status-desc">Beban daya &amp; termal dalam batas aman. Konsumsi energi CPU sesuai spesifikasi TDP normal.</p>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+
+      <div class="kpi-card">
+        <div class="kpi-label">⚡ Daya Listrik</div>
+        <div class="kpi-value" id="kpi-p">—</div>
+        <div class="kpi-sub">P = V × I</div>
+        <div class="kpi-delta delta-normal" id="kpi-p-delta">▲ +0 W</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">🔋 Energi / Hari</div>
+        <div class="kpi-value" id="kpi-e">—</div>
+        <div class="kpi-sub">E = P × t (kWh)</div>
+        <div class="kpi-delta delta-normal" id="kpi-e-delta">▲ +0 kWh</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">💰 Biaya Harian</div>
+        <div class="kpi-value" id="kpi-biaya">—</div>
+        <div class="kpi-sub" id="kpi-biaya-sub">per hari / unit</div>
+        <div class="kpi-delta delta-normal" id="kpi-biaya-delta">▲ +Rp0</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">📅 Biaya Bulanan</div>
+        <div class="kpi-value" id="kpi-bulan">—</div>
+        <div class="kpi-sub" id="kpi-bulan-sub">30 hari × n unit</div>
+        <div class="kpi-delta delta-normal" id="kpi-bulan-delta">▲ +Rp0</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">🌡 Kalor Joule (Q)</div>
+        <div class="kpi-value" id="kpi-q">—</div>
+        <div class="kpi-sub">Q = I² × R × t</div>
+        <div class="kpi-delta delta-normal" id="kpi-q-delta">▲ +0 J</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">💧 ΔT Air Pembanding</div>
+        <div class="kpi-value" id="kpi-dta">—</div>
+        <div class="kpi-sub" id="kpi-dta-sub">untuk 20 kg air</div>
+        <div class="kpi-delta delta-normal" id="kpi-dta-delta">▲ +0°C</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">🔥 ΔT CPU-Heatsink</div>
+        <div class="kpi-value" id="kpi-dtcpu">—</div>
+        <div class="kpi-sub">ΔT = Q / C_hs (450 J/°C)</div>
+        <div class="kpi-delta delta-normal" id="kpi-dtcpu-delta">▲ +0°C</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">⏱ Laju Suhu CPU</div>
+        <div class="kpi-value" id="kpi-rate">—</div>
+        <div class="kpi-sub" id="kpi-rate-sub">°C/menit (tanpa pendingin)</div>
+        <div class="kpi-delta delta-normal" id="kpi-rate-delta">per 5 menit: —</div>
+      </div>
+
+    </div>
+
+    <!-- Charts -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">📊 Daya — Normal vs Simulasi (W)</div>
+        <div class="chart-wrap"><canvas id="chart-power"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">⚡ Energi — Normal vs Simulasi (kWh)</div>
+        <div class="chart-wrap"><canvas id="chart-energy"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">💸 Biaya Harian — Normal vs Simulasi (Rp)</div>
+        <div class="chart-wrap"><canvas id="chart-cost"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">🌡 Kalor — Normal vs Simulasi (kJ)</div>
+        <div class="chart-wrap"><canvas id="chart-heat"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Thermal Card -->
+    <div class="card">
+      <div class="card-title">🔥 Disipasi Termal CPU &amp; Mekanisme Pendinginan</div>
+      <div class="thermal-flow">
+        <div class="thermal-node">
+          <div class="tn-icon">💻</div>
+          <div class="tn-label">CPU Core</div>
+          <div class="tn-sub">Sumber Kalor (Q)</div>
+        </div>
+        <div class="thermal-arrow">→</div>
+        <div class="thermal-node">
+          <div class="tn-icon">🧱</div>
+          <div class="tn-label">Heatsink</div>
+          <div class="tn-sub">Konduksi (λ)</div>
+        </div>
+        <div class="thermal-arrow">→</div>
+        <div class="thermal-node">
+          <div class="tn-icon">🌀</div>
+          <div class="tn-label">Kipas/Udara</div>
+          <div class="tn-sub">Konveksi (h·A·ΔT)</div>
+        </div>
+        <div class="thermal-arrow">→</div>
+        <div class="thermal-node">
+          <div class="tn-icon">📡</div>
+          <div class="tn-label">Radiasi</div>
+          <div class="tn-sub">Stefan-Boltzmann</div>
+        </div>
+        <div class="thermal-arrow">→</div>
+        <div class="thermal-node" style="border-color:var(--red);background:var(--red-dim)">
+          <div class="tn-icon">🚨</div>
+          <div class="tn-label" style="color:var(--red)">Throttling</div>
+          <div class="tn-sub">T &gt; T_max</div>
+        </div>
+      </div>
+      <ul class="tips-list">
+        <li>Pantau penggunaan CPU di <strong>Task Manager</strong> (Windows) atau <strong>Activity Monitor</strong> (Mac) — cryptojacking sering membebani CPU 80–100%.</li>
+        <li>Gunakan <strong>antivirus/anti-malware terkini</strong> (Malwarebytes, Windows Defender) dan perbarui secara rutin untuk mendeteksi miner tersembunyi.</li>
+        <li>Pasang ekstensi browser seperti <strong>uBlock Origin</strong> untuk memblokir script cryptomining berbasis web (CoinHive, dll.).</li>
+        <li>Perhatikan <strong>lonjakan suhu &amp; bunyi kipas</strong> yang tiba-tiba saat browser/halaman tertentu dibuka — tanda khas in-browser mining.</li>
+        <li>Pantau <strong>tagihan listrik bulanan</strong> — kenaikan signifikan tanpa alasan jelas bisa jadi indikasi perangkat dimanfaatkan untuk mining.</li>
+        <li>Pastikan OS &amp; firmware BIOS diperbarui untuk menutup celah <strong>exploit yang dimanfaatkan cryptojacker</strong> menyusupkan miner.</li>
+      </ul>
+    </div>
+
+  </main>
+  </div><!-- mac-content -->
+
+  <div class="mac-footer">
+    Simulasi Edukasi Fisika Dasar TI103 · Universitas Siber Asia · Semua perhitungan adalah estimasi berbasis rumus fisika. Tidak ada malware atau script berbahaya.
+    <span style="margin-left:12px;opacity:0.4">· Made with IBM Bob</span>
+  </div>
+
+</div><!-- mac-window -->
+</div><!-- mac-shell -->
+
+<script>
+// ═══════════════════════════════════════════════════
+//  DEFAULTS (sesuai makalah)
+// ═══════════════════════════════════════════════════
+const DEFAULTS = {
+  v: 220, i: 0.5, t: 8, n: 1, tarif: 1352,
+  c_hs: 450, m: 20,
+  v_inf: 220, i_inf: 1.0
+};
+
+// NORMAL baseline (fixed reference)
+const NORM = { v: 220, i: 0.5, t: 8, n: 1, tarif: 1352, c_hs: 450, m: 20 };
+
+let currentMode = 'normal';
+
+// ═══════════════════════════════════════════════════
+//  CHART INSTANCES
+// ═══════════════════════════════════════════════════
+const chartDefs = {
+  power:  { id: 'chart-power',  labels: ['Normal','Simulasi'] },
+  energy: { id: 'chart-energy', labels: ['Normal','Simulasi'] },
+  cost:   { id: 'chart-cost',   labels: ['Normal','Simulasi'] },
+  heat:   { id: 'chart-heat',   labels: ['Normal','Simulasi'] }
+};
+
+const charts = {};
+
+Chart.defaults.color = '#7c6fa0';
+Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+
+function makeBarChart(canvasId) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  return new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Normal', 'Simulasi'],
+      datasets: [{
+        data: [0, 0],
+        backgroundColor: ['rgba(34,197,94,0.3)', 'rgba(34,197,94,0.3)'],
+        borderColor: ['#22c55e', '#22c55e'],
+        borderWidth: 2,
+        borderRadius: 7,
+        borderSkipped: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: { duration: 350, easing: 'easeOutQuart' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ' ' + ctx.parsed.y.toLocaleString('id-ID', {maximumFractionDigits: 3})
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { font: { size: 11 } } },
+        y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { font: { size: 10 }, maxTicksLimit: 5 } }
+      }
+    }
+  });
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  charts.power  = makeBarChart('chart-power');
+  charts.energy = makeBarChart('chart-energy');
+  charts.cost   = makeBarChart('chart-cost');
+  charts.heat   = makeBarChart('chart-heat');
+  compute();
+});
+
+// ═══════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════
+function fmtRp(v) {
+  if (v >= 1e9) return 'Rp' + (v/1e9).toFixed(2) + ' M';
+  if (v >= 1e6) return 'Rp' + (v/1e6).toFixed(2) + ' jt';
+  if (v >= 1e3) return 'Rp' + (v/1e3).toFixed(1) + ' rb';
+  return 'Rp' + Math.round(v).toLocaleString('id-ID');
+}
+function fmtJ(v) {
+  if (v >= 1e9) return (v/1e9).toFixed(3) + ' GJ';
+  if (v >= 1e6) return (v/1e6).toFixed(3) + ' MJ';
+  if (v >= 1e3) return (v/1e3).toFixed(2) + ' kJ';
+  return v.toFixed(1) + ' J';
+}
+function fmtW(v) {
+  if (v >= 1e6) return (v/1e6).toFixed(2) + ' MW';
+  if (v >= 1e3) return (v/1e3).toFixed(2) + ' kW';
+  return v.toFixed(1) + ' W';
+}
+function fmtDeg(v) { return v.toFixed(2) + ' °C'; }
+
+function statusColor(mode, ratio) {
+  if (mode === 'normal') return 'normal';
+  if (ratio < 1.3) return 'normal';
+  if (ratio < 1.8) return 'waspada';
+  return 'bahaya';
+}
+
+function updateChartColors(state) {
+  const col = state === 'normal' ? '#22c55e' : state === 'waspada' ? '#f59e0b' : '#ef4444';
+  const colBg = state === 'normal' ? 'rgba(34,197,94,0.25)' : state === 'waspada' ? 'rgba(245,158,11,0.25)' : 'rgba(239,68,68,0.25)';
+  ['power','energy','cost','heat'].forEach(k => {
+    const ds = charts[k].data.datasets[0];
+    ds.backgroundColor = ['rgba(34,197,94,0.25)', colBg];
+    ds.borderColor = ['#22c55e', col];
+    charts[k].update('none');
+  });
+}
+
+function deltaClass(val, norm) {
+  return val <= norm * 1.05 ? 'delta-normal' : 'delta-up';
+}
+function deltaSign(val, norm) {
+  const d = val - norm;
+  return (d >= 0 ? '▲ +' : '▼ ') + (Math.abs(d) >= 1e3 ? (Math.abs(d)/1e3).toFixed(2)+'k' : Math.abs(d).toFixed(1));
+}
+
+// ═══════════════════════════════════════════════════
+//  COMPUTE
+// ═══════════════════════════════════════════════════
+function compute() {
+  const V = parseFloat(document.getElementById('sl-v').value);
+  const I = parseFloat(document.getElementById('sl-i').value);
+  const t = parseFloat(document.getElementById('sl-t').value);  // hours
+  const n = parseInt(document.getElementById('sl-n').value);
+  const tarif = parseFloat(document.getElementById('sl-tarif').value);
+  const C_hs = parseFloat(document.getElementById('sl-c').value);
+  const m = parseFloat(document.getElementById('sl-m').value);
+  const c_air = 4200; // J/kg·°C
+
+  // ── Update slider display labels ──
+  document.getElementById('val-v').textContent = V + ' V';
+  document.getElementById('val-i').textContent = I.toFixed(2) + ' A';
+  document.getElementById('val-t').textContent = t + ' jam';
+  document.getElementById('val-n').textContent = n.toLocaleString('id-ID') + ' unit';
+  document.getElementById('val-tarif').textContent = 'Rp ' + tarif.toLocaleString('id-ID') + '/kWh';
+  document.getElementById('val-c').textContent = C_hs + ' J/°C';
+  document.getElementById('val-m').textContent = m + ' kg';
+
+  // ── Physics: SIMULATION ──
+  const P   = V * I;                        // Watt per unit
+  const P_n = n * P;                        // Total fleet power
+  const t_s = t * 3600;                     // seconds
+  const E_j = P * t_s;                      // Energy in Joules / unit
+  const E_kwh = (P * t) / 1000;             // kWh / unit / day
+  const E_kwh_n = E_kwh * n;               // Total fleet kWh/day
+  const R   = V / I;                        // Resistance (Ohm)
+  const Q   = I * I * R * t_s;             // Joule heat = P·t (W = consistent)
+  const Q_n = Q * n;
+  const dT_air = Q / (m * c_air);
+  const dT_air_n = Q_n / (m * c_air);      // For fleet (same m as reference)
+  const dT_cpu = Q / C_hs;
+  const dT_cpu_per_min = dT_cpu / (t * 60);// °C per minute
+  const biaya_hari = E_kwh * tarif;
+  const biaya_hari_n = E_kwh_n * tarif;
+  const biaya_bulan = biaya_hari * 30 * n;
+
+  // ── Physics: NORMAL BASELINE ──
+  const P_norm   = NORM.v * NORM.i;
+  const E_j_norm = P_norm * NORM.t * 3600;
+  const E_kwh_norm = (P_norm * NORM.t) / 1000;
+  const Q_norm  = E_j_norm;
+  const biaya_hari_norm = E_kwh_norm * NORM.tarif;
+
+  // ── Status ──
+  const ratio = P / P_norm;
+  const state = statusColor(currentMode, ratio);
+
+  // --- Status banner ---
+  const banner = document.getElementById('status-banner');
+  banner.className = 'status-banner ' + state;
+  document.getElementById('status-icon').textContent =
+    state === 'normal' ? '✅' : state === 'waspada' ? '⚠️' : '🚨';
+
+  const titles = {
+    normal:   'NORMAL',
+    waspada:  'WASPADA',
+    bahaya:   'PERINGATAN — INDIKASI CRYPTOJACKING'
+  };
+  const descs = {
+    normal:  'Beban daya & termal dalam batas aman. Konsumsi energi CPU sesuai spesifikasi TDP normal.',
+    waspada: 'Terjadi lonjakan beban & daya yang tidak wajar. Pantau suhu CPU dan TDP secara intensif.',
+    bahaya:  'Beban daya & kalor berlebih terdeteksi! Risiko tinggi thermal throttling, overheat, dan kerusakan hardware.'
+  };
+  document.getElementById('status-title').textContent = titles[state];
+  document.getElementById('status-desc').textContent  = descs[state];
+
+  // --- macOS siren lamp + titlebar text ---
+  const lamp = document.getElementById('siren-lamp');
+  lamp.className = 'siren-lamp' + (state !== 'normal' ? ' ' + state : '');
+  const titleTexts = {
+    normal:  'Simulasi Fisika — Status: NORMAL',
+    waspada: 'Simulasi Fisika — Status: WASPADA',
+    bahaya:  'Simulasi Fisika — Status: ⚠ CRYPTOJACKING TERDETEKSI'
+  };
+  document.getElementById('mac-title-text').textContent = titleTexts[state];
+
+  // ── KPI Cards ──
+  document.getElementById('kpi-p').textContent = fmtW(P);
+  const kpiPDelta = document.getElementById('kpi-p-delta');
+  kpiPDelta.textContent = '▲ ΔP = ' + fmtW(P - P_norm);
+  kpiPDelta.className = 'kpi-delta ' + deltaClass(P, P_norm);
+
+  document.getElementById('kpi-e').textContent = E_kwh.toFixed(4) + ' kWh';
+  const kpiEDelta = document.getElementById('kpi-e-delta');
+  kpiEDelta.textContent = '= ' + fmtJ(E_j);
+  kpiEDelta.className = 'kpi-delta ' + deltaClass(E_kwh, E_kwh_norm);
+
+  document.getElementById('kpi-biaya').textContent = fmtRp(biaya_hari);
+  document.getElementById('kpi-biaya-sub').textContent = 'per hari / unit';
+  const kpiBiayaDelta = document.getElementById('kpi-biaya-delta');
+  kpiBiayaDelta.textContent = 'Fleet: ' + fmtRp(biaya_hari_n);
+  kpiBiayaDelta.className = 'kpi-delta ' + deltaClass(biaya_hari, biaya_hari_norm);
+
+  document.getElementById('kpi-bulan').textContent = fmtRp(biaya_bulan);
+  document.getElementById('kpi-bulan-sub').textContent = '30 hari × ' + n.toLocaleString('id-ID') + ' unit';
+  const kpiBulanDelta = document.getElementById('kpi-bulan-delta');
+  kpiBulanDelta.textContent = '≈ ' + fmtRp(biaya_bulan/30) + '/hari fleet';
+  kpiBulanDelta.className = 'kpi-delta ' + deltaClass(biaya_bulan, biaya_hari_norm*30);
+
+  document.getElementById('kpi-q').textContent = fmtJ(Q);
+  const kpiQDelta = document.getElementById('kpi-q-delta');
+  kpiQDelta.textContent = 'Fleet: ' + fmtJ(Q_n);
+  kpiQDelta.className = 'kpi-delta ' + deltaClass(Q, Q_norm);
+
+  document.getElementById('kpi-dta').textContent = fmtDeg(dT_air);
+  document.getElementById('kpi-dta-sub').textContent = 'ΔT untuk ' + m + ' kg air';
+  const kpiDtaDelta = document.getElementById('kpi-dta-delta');
+  kpiDtaDelta.textContent = 'Fleet Δ: +' + (dT_air_n).toFixed(2) + '°C';
+  kpiDtaDelta.className = 'kpi-delta ' + deltaClass(dT_air, Q_norm/(m*c_air));
+
+  document.getElementById('kpi-dtcpu').textContent = fmtDeg(dT_cpu);
+  const kpiDtcpuDelta = document.getElementById('kpi-dtcpu-delta');
+  kpiDtcpuDelta.textContent = '= ' + fmtJ(Q) + ' ÷ ' + C_hs + ' J/°C';
+  kpiDtcpuDelta.className = 'kpi-delta ' + deltaClass(dT_cpu, Q_norm/NORM.c_hs);
+
+  document.getElementById('kpi-rate').textContent = dT_cpu_per_min.toFixed(4) + ' °C/min';
+  const kpiRateDelta = document.getElementById('kpi-rate-delta');
+  kpiRateDelta.textContent = 'per 5 menit: +' + (dT_cpu_per_min*5).toFixed(3) + '°C';
+  kpiRateDelta.className = 'kpi-delta ' + deltaClass(dT_cpu_per_min, (Q_norm/NORM.c_hs)/(NORM.t*60));
+
+  // ── Charts ──
+  charts.power.data.datasets[0].data  = [P_norm, P];
+  charts.energy.data.datasets[0].data = [E_kwh_norm, E_kwh];
+  charts.cost.data.datasets[0].data   = [biaya_hari_norm, biaya_hari];
+  charts.heat.data.datasets[0].data   = [Q_norm/1000, Q/1000];
+  updateChartColors(state);
+  ['power','energy','cost','heat'].forEach(k => charts[k].update());
+}
+
+// ═══════════════════════════════════════════════════
+//  CONTROLS
+// ═══════════════════════════════════════════════════
+function onSlider() { compute(); }
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('btn-normal').className   = 'toggle-btn' + (mode === 'normal'   ? ' active-normal'   : '');
+  document.getElementById('btn-infected').className = 'toggle-btn' + (mode === 'infected' ? ' active-infected' : '');
+  if (mode === 'infected') {
+    document.getElementById('sl-i').value = DEFAULTS.i_inf;
+  } else {
+    document.getElementById('sl-i').value = DEFAULTS.i;
+  }
+  compute();
+}
+
+function setPreset(n) {
+  ['pill-1','pill-50','pill-1000'].forEach(id => document.getElementById(id).classList.remove('active'));
+  const id = n === 1 ? 'pill-1' : n === 50 ? 'pill-50' : 'pill-1000';
+  document.getElementById(id).classList.add('active');
+  document.getElementById('sl-n').value = n;
+  compute();
+}
+
+function resetAll() {
+  currentMode = 'normal';
+  document.getElementById('btn-normal').className   = 'toggle-btn active-normal';
+  document.getElementById('btn-infected').className = 'toggle-btn';
+  document.getElementById('sl-v').value     = DEFAULTS.v;
+  document.getElementById('sl-i').value     = DEFAULTS.i;
+  document.getElementById('sl-t').value     = DEFAULTS.t;
+  document.getElementById('sl-n').value     = DEFAULTS.n;
+  document.getElementById('sl-tarif').value = DEFAULTS.tarif;
+  document.getElementById('sl-c').value     = DEFAULTS.c_hs;
+  document.getElementById('sl-m').value     = DEFAULTS.m;
+  setPreset(1);
+}
+</script>
+</body>
+</html>
