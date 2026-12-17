@@ -426,9 +426,8 @@
       font-weight: 700;
       color: #fff;
       line-height: 1.1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      word-break: break-word;
     }
     .kpi-sub {
       font-size: 11px;
@@ -562,13 +561,56 @@
       .thermal-flow { gap: 4px; }
       .mac-title-right { display: none; }
       .mac-subheader h1 { font-size: 13px; }
+      /* sembunyikan mac-dots di mobile, biar titlebar tidak penuh */
+      .mac-dots { display: none; }
+      /* title center pakai flex biasa, bukan absolute, biar tidak overlap */
+      .mac-title-center {
+        position: static;
+        transform: none;
+        flex: 1;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .mac-title-text {
+        font-size: 11px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: calc(100vw - 32px);
+      }
     }
     @media (max-width: 460px) {
       .kpi-grid { grid-template-columns: 1fr 1fr; }
       .kpi-value { font-size: 16px; }
       .charts-grid { grid-template-columns: 1fr; }
       .formula-grid { grid-template-columns: 1fr; }
-      .mac-title-text { font-size: 11px; }
+      .mac-title-text { font-size: 10px; }
+    }
+    /* ── 360 px: layout rapat, slider mudah disentuh, tidak ada scroll horizontal ── */
+    @media (max-width: 390px) {
+      body { overflow-x: hidden; }
+      .mac-content { padding: 8px; gap: 8px; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
+      .kpi-card { padding: 10px; }
+      .kpi-value { font-size: 15px; }
+      .kpi-label { font-size: 9.5px; }
+      .kpi-delta { font-size: 9.5px; padding: 2px 5px; }
+      .card { padding: 12px; }
+      .card-title { font-size: 10px; }
+      .slider-label span:first-child { font-size: 11px; }
+      .slider-val { font-size: 11px; }
+      /* thumb lebih besar agar mudah disentuh di HP */
+      input[type="range"] { height: 6px; }
+      input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; }
+      input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; }
+      .formula-grid { grid-template-columns: 1fr; }
+      .charts-grid { grid-template-columns: 1fr; }
+      .thermal-flow { flex-wrap: wrap; justify-content: center; }
+      .mac-subheader { padding: 8px 10px; }
+      .mac-subheader h1 { font-size: 11px; line-height: 1.4; }
+      .mac-subheader p { font-size: 9.5px; }
+      .toggle-btn { font-size: 11px; padding: 7px 10px; }
+      .pill { font-size: 10px; padding: 5px 10px; }
     }
   </style>
 </head>
@@ -791,22 +833,15 @@
       <div class="kpi-card">
         <div class="kpi-label">💧 ΔT Air Pembanding</div>
         <div class="kpi-value" id="kpi-dta">—</div>
-        <div class="kpi-sub" id="kpi-dta-sub">untuk 20 kg air</div>
-        <div class="kpi-delta delta-normal" id="kpi-dta-delta">▲ +0°C</div>
+        <div class="kpi-sub" id="kpi-dta-sub">ΔT total kondisi saat ini</div>
+        <div class="kpi-delta delta-normal" id="kpi-dta-delta">Selisih vs normal: —</div>
       </div>
 
       <div class="kpi-card">
-        <div class="kpi-label">🔥 ΔT CPU-Heatsink</div>
-        <div class="kpi-value" id="kpi-dtcpu">—</div>
-        <div class="kpi-sub">ΔT = Q / C_hs (450 J/°C)</div>
-        <div class="kpi-delta delta-normal" id="kpi-dtcpu-delta">▲ +0°C</div>
-      </div>
-
-      <div class="kpi-card">
-        <div class="kpi-label">⏱ Laju Suhu CPU</div>
+        <div class="kpi-label">🔥 Ilustrasi ΔT CPU-Heatsink</div>
         <div class="kpi-value" id="kpi-rate">—</div>
-        <div class="kpi-sub" id="kpi-rate-sub">°C/menit (tanpa pendingin)</div>
-        <div class="kpi-delta delta-normal" id="kpi-rate-delta">per 5 menit: —</div>
+        <div class="kpi-sub">Laju kenaikan suhu dari ΔP (tanpa pendinginan)</div>
+        <div class="kpi-delta delta-normal" id="kpi-rate-delta">+5 menit: —</div>
       </div>
 
     </div>
@@ -961,24 +996,28 @@ window.addEventListener('DOMContentLoaded', () => {
 // ═══════════════════════════════════════════════════
 //  HELPERS
 // ═══════════════════════════════════════════════════
+// Format angka Indonesia: koma desimal, titik ribuan
+function idNum(v, dec) {
+  return v.toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
 function fmtRp(v) {
-  if (v >= 1e9) return 'Rp' + (v/1e9).toFixed(2) + ' M';
-  if (v >= 1e6) return 'Rp' + (v/1e6).toFixed(2) + ' jt';
-  if (v >= 1e3) return 'Rp' + (v/1e3).toFixed(1) + ' rb';
+  // Selalu tampilkan rupiah penuh, dibulatkan ke rupiah terdekat
+  if (v >= 1e9) return 'Rp' + idNum(v/1e9, 2) + ' M';
+  if (v >= 1e6) return 'Rp' + idNum(v/1e6, 2) + ' jt';
   return 'Rp' + Math.round(v).toLocaleString('id-ID');
 }
 function fmtJ(v) {
-  if (v >= 1e9) return (v/1e9).toFixed(3) + ' GJ';
-  if (v >= 1e6) return (v/1e6).toFixed(3) + ' MJ';
-  if (v >= 1e3) return (v/1e3).toFixed(2) + ' kJ';
-  return v.toFixed(1) + ' J';
+  if (v >= 1e9) return idNum(v/1e9, 3) + ' GJ';
+  if (v >= 1e6) return idNum(v/1e6, 3) + ' MJ';
+  if (v >= 1e3) return idNum(v/1e3, 2) + ' kJ';
+  return idNum(v, 1) + ' J';
 }
 function fmtW(v) {
-  if (v >= 1e6) return (v/1e6).toFixed(2) + ' MW';
-  if (v >= 1e3) return (v/1e3).toFixed(2) + ' kW';
-  return v.toFixed(1) + ' W';
+  if (v >= 1e6) return idNum(v/1e6, 2) + ' MW';
+  if (v >= 1e3) return idNum(v/1e3, 2) + ' kW';
+  return idNum(v, 1) + ' W';
 }
-function fmtDeg(v) { return v.toFixed(2) + ' °C'; }
+function fmtDeg(v) { return idNum(v, 2) + ' °C'; }
 
 function statusColor(mode, ratio) {
   if (mode === 'normal') return 'normal';
@@ -1066,7 +1105,7 @@ function compute() {
   const titles = {
     normal:   'NORMAL',
     waspada:  'WASPADA',
-    bahaya:   'PERINGATAN — INDIKASI CRYPTOJACKING'
+    bahaya:   'PERINGATAN - INDIKASI CRYPTOJACKING'
   };
   const descs = {
     normal:  'Beban daya & termal dalam batas aman. Konsumsi energi CPU sesuai spesifikasi TDP normal.',
@@ -1082,7 +1121,7 @@ function compute() {
   const titleTexts = {
     normal:  'Simulasi Fisika — Status: NORMAL',
     waspada: 'Simulasi Fisika — Status: WASPADA',
-    bahaya:  'Simulasi Fisika — Status: ⚠ CRYPTOJACKING TERDETEKSI'
+    bahaya:  'Simulasi Fisika — Status: PERINGATAN - INDIKASI CRYPTOJACKING'
   };
   document.getElementById('mac-title-text').textContent = titleTexts[state];
 
@@ -1092,7 +1131,7 @@ function compute() {
   kpiPDelta.textContent = '▲ ΔP = ' + fmtW(P - P_norm);
   kpiPDelta.className = 'kpi-delta ' + deltaClass(P, P_norm);
 
-  document.getElementById('kpi-e').textContent = E_kwh.toFixed(4) + ' kWh';
+  document.getElementById('kpi-e').textContent = idNum(E_kwh, 2) + ' kWh';
   const kpiEDelta = document.getElementById('kpi-e-delta');
   kpiEDelta.textContent = '= ' + fmtJ(E_j);
   kpiEDelta.className = 'kpi-delta ' + deltaClass(E_kwh, E_kwh_norm);
@@ -1114,21 +1153,23 @@ function compute() {
   kpiQDelta.textContent = 'Fleet: ' + fmtJ(Q_n);
   kpiQDelta.className = 'kpi-delta ' + deltaClass(Q, Q_norm);
 
+  // ΔT air: total kondisi saat ini + selisih vs normal
+  const dT_air_norm = Q_norm / (m * c_air);
+  const dT_air_selisih = dT_air - dT_air_norm;
   document.getElementById('kpi-dta').textContent = fmtDeg(dT_air);
-  document.getElementById('kpi-dta-sub').textContent = 'ΔT untuk ' + m + ' kg air';
+  document.getElementById('kpi-dta-sub').textContent = 'ΔT total untuk ' + m + ' kg air';
   const kpiDtaDelta = document.getElementById('kpi-dta-delta');
-  kpiDtaDelta.textContent = 'Fleet Δ: +' + (dT_air_n).toFixed(2) + '°C';
-  kpiDtaDelta.className = 'kpi-delta ' + deltaClass(dT_air, Q_norm/(m*c_air));
+  kpiDtaDelta.textContent = 'Selisih vs normal: +' + idNum(dT_air_selisih, 2) + ' °C';
+  kpiDtaDelta.className = 'kpi-delta ' + deltaClass(dT_air, dT_air_norm);
 
-  document.getElementById('kpi-dtcpu').textContent = fmtDeg(dT_cpu);
-  const kpiDtcpuDelta = document.getElementById('kpi-dtcpu-delta');
-  kpiDtcpuDelta.textContent = '= ' + fmtJ(Q) + ' ÷ ' + C_hs + ' J/°C';
-  kpiDtcpuDelta.className = 'kpi-delta ' + deltaClass(dT_cpu, Q_norm/NORM.c_hs);
-
-  document.getElementById('kpi-rate').textContent = dT_cpu_per_min.toFixed(4) + ' °C/min';
+  // ΔT CPU-Heatsink: hitung dari ΔP (tambahan daya vs normal), bukan total
+  const dP = P - P_norm;                          // tambahan daya (W)
+  const rate_per_min = dP > 0 ? (dP * 60) / C_hs : 0;  // °C/menit dari ΔP
+  const rise_5min = rate_per_min * 5;             // kenaikan setelah 5 menit
+  document.getElementById('kpi-rate').textContent = idNum(rate_per_min, 2) + ' °C/menit';
   const kpiRateDelta = document.getElementById('kpi-rate-delta');
-  kpiRateDelta.textContent = 'per 5 menit: +' + (dT_cpu_per_min*5).toFixed(3) + '°C';
-  kpiRateDelta.className = 'kpi-delta ' + deltaClass(dT_cpu_per_min, (Q_norm/NORM.c_hs)/(NORM.t*60));
+  kpiRateDelta.textContent = '+5 menit: +' + idNum(rise_5min, 2) + ' °C';
+  kpiRateDelta.className = 'kpi-delta ' + (dP > 0 ? 'delta-up' : 'delta-normal');
 
   // ── Charts ──
   charts.power.data.datasets[0].data  = [P_norm, P];
