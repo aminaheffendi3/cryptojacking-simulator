@@ -844,6 +844,13 @@
         <div class="kpi-delta delta-normal" id="kpi-rate-delta">+5 menit: —</div>
       </div>
 
+      <div class="kpi-card">
+        <div class="kpi-label">⏱ Laju Suhu CPU</div>
+        <div class="kpi-value" id="kpi-rise">—</div>
+        <div class="kpi-sub">Kenaikan suhu setelah 5 menit</div>
+        <div class="kpi-delta delta-normal" id="kpi-rise-delta">ΔP × 60 / C_hs</div>
+      </div>
+
     </div>
 
     <!-- Charts -->
@@ -1168,8 +1175,13 @@ function compute() {
   const rise_5min = rate_per_min * 5;             // kenaikan setelah 5 menit
   document.getElementById('kpi-rate').textContent = idNum(rate_per_min, 2) + ' °C/menit';
   const kpiRateDelta = document.getElementById('kpi-rate-delta');
-  kpiRateDelta.textContent = '+5 menit: +' + idNum(rise_5min, 2) + ' °C';
+  kpiRateDelta.textContent = 'ΔP = ' + fmtW(dP > 0 ? dP : 0);
   kpiRateDelta.className = 'kpi-delta ' + (dP > 0 ? 'delta-up' : 'delta-normal');
+
+  document.getElementById('kpi-rise').textContent = '+' + idNum(rise_5min, 2) + ' °C';
+  const kpiRiseDelta = document.getElementById('kpi-rise-delta');
+  kpiRiseDelta.textContent = idNum(rate_per_min, 2) + ' °C/menit × 5';
+  kpiRiseDelta.className = 'kpi-delta ' + (dP > 0 ? 'delta-up' : 'delta-normal');
 
   // ── Charts ──
   charts.power.data.datasets[0].data  = [P_norm, P];
